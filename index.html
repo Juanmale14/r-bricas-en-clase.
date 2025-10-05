@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Rúbricas de Evaluación</title>
+    <!-- Se añade la librería SheetJS para leer archivos de Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Se añaden librerías para exportar a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin: 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .tabs {
+            display: flex;
+            background: white;
+            border-radius: 10px 10px 0 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px 10px;
+            text-align: center;
+            background: #f8f9fa;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            border-right: 1px solid #dee2e6;
+        }
+
+        .tab:last-child {
+            border-right: none;
+        }
+
+        .tab.active {
+            background: #007bff;
+            color: white;
+        }
+
+        .tab:hover:not(.active) {
+            background: #e9ecef;
+        }
+
+        .content {
+            background: white;
+            border-radius: 0 0 10px 10px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            min-height: 600px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+            box-sizing: border-box;
+        }
+
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: background 0.3s ease;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            background: #0056b3;
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .btn-success:hover {
+            background: #1e7e34;
+        }
+
+        .rubric-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+            table-layout: fixed;
+        }
+
+        .rubric-table th {
+            background: #007bff;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .rubric-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+            word-wrap: break-word;
+        }
+
+        .rubric-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .rubric-table td:first-child {
+            font-weight: bold;
+            text-align: left;
+        }
+        
+        .rubric-table td button {
+            text-align: left;
+        }
+
+        .level-btn {
+            background: #f8f9fa;
+            border: 2px solid #dee2e6;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            width: 100%;
+            height: 100%;
+        }
+
+        .level-btn:hover {
+            background: #e9ecef;
+        }
+
+        .level-btn.selected {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+
+        .score-display {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .score-display h3 {
+            margin: 0;
+            color: #007bff;
+            font-size: 1.5rem;
+        }
+
+        .analysis-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .analysis-table th {
+            background: #28a745;
+            color: white;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .analysis-table td {
+            padding: 10px;
+            text-align: center;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .grade-excellent { background-color: #d4edda !important; }
+        .grade-good { background-color: #fff3cd !important; }
+        .grade-poor { background-color: #f8d7da !important; }
+
+        .chart-container {
+            margin-top: 40px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .bar-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .bar-label {
+            width: 200px;
+            text-align: right;
+            font-weight: 600;
+            font-size: 0.9em;
+            flex-shrink: 0;
+        }
+        .bar-wrapper {
+            flex-grow: 1;
+            background-color: #e9ecef;
+            border-radius: 5px;
+        }
+        .bar-fill {
+            height: 25px;
+            background-color: #007bff;
+            border-radius: 5px;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 8px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        .line-chart-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            margin-top: 20px;
+        }
+        .line-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 4px;
+        }
+        
+        .qualitative-analysis {
+            margin-top: 40px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .analysis-box {
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid;
+        }
+        .analysis-box h4 {
+            margin-top: 0;
+            border-bottom: 2px solid;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .analysis-box ul {
+            padding-left: 20px;
+            margin: 0;
+        }
+        .strengths {
+            border-color: #28a745;
+            background-color: #f0fff4;
+        }
+        .strengths h4 { color: #28a745; border-color: #a3d9b1; }
+        .opportunities {
+            border-color: #ffc107;
+            background-color: #fffbec;
+        }
+        .opportunities h4 { color: #ffc107; border-color: #ffe58f; }
+        .recommendations {
+            border-color: #17a2b8;
+            background-color: #f0fcfd;
+        }
+        .recommendations h4 { color: #17a2b8; border-color: #9eeaf9; }
+
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .file-upload-area {
+            border: 3px dashed #dee2e6;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            background: #f8f9fa;
+            margin: 20px 0;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .file-upload-area:hover {
+            border-color: #007bff;
+            background: #e3f2fd;
+        }
+
+        .file-upload-area.dragover {
+            border-color: #007bff;
+            background: #e3f2fd;
+            transform: scale(1.02);
+        }
+
+        .upload-content {
+            pointer-events: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        .file-info {
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 15px;
+        }
+
+        .file-status {
+            margin: 15px 0;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+
+        .file-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .file-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        @media (max-width: 768px) {
+            .tabs {
+                flex-direction: column;
+            }
+            
+            .tab {
+                border-right: none;
+                border-bottom: 1px solid #dee2e6;
+            }
+            
+            .rubric-table {
+                font-size: 0.8rem;
+            }
+            .bar-label {
+                width: 100px;
+                font-size: 0.8em;
+            }
+        }
+    </style>
+<style type="text/css">
+.grande { font-size: 60px; }
+</style>
+<script>
+// Escribir aqui el código Javascript
+</script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Gestión de Rúbricas de Evaluación</h1>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('config')">CONFIGURACIÓN</button>
+            <button class="tab" onclick="showTab('class')">EN CLASE</button>
+            <button class="tab" onclick="showTab('analysis')">ANÁLISIS DEL APRENDIZAJE</button>
+            <button class="tab" onclick="showTab('export')">EXPORTACIÓN</button>
+        </div>
+
+        <div class="content">
+            <!-- CONFIGURACIÓN -->
+            <div id="config" class="tab-content active">
+                <h2>⚙️ Configuración de la Rúbrica</h2>
+                
+                <h3>Criterio de Evaluación</h3>
+                <div class="form-group">
+                    <label for="criterio">Descripción del criterio de evaluación general:</label>
+                    <textarea id="criterio" rows="3" placeholder="Ingrese el criterio de evaluación general que se aplicará a todos los indicadores..."></textarea>
+                </div>
+
+                <h3>Cargar Rúbrica</h3>
+                <div class="file-upload-area" id="fileUploadArea">
+                    <div class="upload-content">
+                        <div class="upload-icon">📁</div>
+                        <p><strong>Arrastra y suelta tu archivo aquí</strong></p>
+                        <p>o</p>
+                        <button class="btn" type="button">Seleccionar Archivo</button>
+                        <input type="file" id="fileInput" accept=".xlsx,.xls,.md" style="display: none;">
+                        <p class="file-info">Formatos soportados: Excel (.xlsx, .xls), Markdown (.md)</p>
+                    </div>
+                </div>
+
+                <div id="fileStatus"></div>
+
+                <h3>Mi Rúbrica</h3>
+                <div id="rubricDisplay">
+                    <div class="alert alert-info">
+                        <strong>📋 Sin rúbrica cargada</strong><br>
+                        Por favor, carga tu rúbrica usando el área de carga de archivos para ver los atributos de evaluación.
+                    </div>
+                </div>
+
+                <button class="btn btn-success" onclick="saveConfig()">Guardar Configuración</button>
+                <div id="configAlert"></div>
+            </div>
+
+            <!-- EN CLASE -->
+            <div id="class" class="tab-content">
+                <h2>👨‍🎓 Evaluación en Clase</h2>
+                
+                <div class="form-group">
+                    <label for="studentName">Alumna/o:</label>
+                    <input type="text" id="studentName" placeholder="Nombre del estudiante">
+                </div>
+
+                <div id="criterioDisplay" class="alert alert-info">
+                    <strong>Criterio de Evaluación:</strong> <span id="criterioText">No configurado</span>
+                </div>
+
+                <h3>Rúbrica Interactiva</h3>
+                <table class="rubric-table">
+                    <thead>
+                        <tr>
+                            <th>Atributos</th>
+                            <th>Sobresaliente (10)</th>
+                            <th>Notable (8)</th>
+                            <th>Bien (6)</th>
+                            <th>Suficiente (5)</th>
+                            <th>Insuficiente (1)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="evaluationTableBody">
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 40px; color: #666;">
+                                <strong>📋 No hay rúbrica cargada</strong><br>
+                                Por favor, carga una rúbrica en la pestaña CONFIGURACIÓN para poder evaluar.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="score-display">
+                    <h3>Nota Final del Criterio: <span id="finalScore">0.0</span></h3>
+                </div>
+
+                <button class="btn btn-success" onclick="saveStudentData()">GUARDAR DATOS</button>
+                <div id="saveAlert"></div>
+            </div>
+
+            <!-- ANÁLISIS DEL APRENDIZAJE -->
+            <div id="analysis" class="tab-content">
+                <h2>📈 Análisis del Aprendizaje</h2>
+                <div id="analysisContent">
+                     <div class="alert alert-info">
+                        <strong>📊 Sin datos</strong><br>
+                        Aún no se han guardado datos de estudiantes para analizar.
+                    </div>
+                </div>
+            </div>
+
+            <!-- EXPORTACIÓN -->
+            <div id="export" class="tab-content">
+                <h2>📤 Exportación de Datos</h2>
+                <button class="btn" onclick="exportToCSV()">Exportar Datos (CSV)</button>
+                <button class="btn" onclick="exportToJSON()">Exportar a JSON</button>
+                <button class="btn" onclick="exportToPDF()" style="background: #e63946;">Exportar a PDF</button>
+                <button class="btn" onclick="clearAllData()" style="background: #dc3545;">Limpiar Todos los Datos</button>
+                <div id="exportAlert"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let currentScores = [];
+        let studentsData = JSON.parse(localStorage.getItem('studentsData')) || [];
+        let currentRubric = JSON.parse(localStorage.getItem('currentRubric')) || null;
+
+        // INICIALIZACIÓN
+        document.addEventListener('DOMContentLoaded', function() {
+            setupFileUpload();
+            loadConfig();
+            if (currentRubric) {
+                displayRubric(currentRubric);
+                updateClassEvaluationTable(currentRubric);
+            }
+            updateAnalysis();
+        });
+
+        // GESTIÓN DE PESTAÑAS
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(tabName).classList.add('active');
+            event.currentTarget.classList.add('active');
+            
+            if (tabName === 'analysis') {
+                updateAnalysis();
+            }
+        }
+
+        // CARGA DE ARCHIVOS
+        function setupFileUpload() {
+            const uploadArea = document.getElementById('fileUploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadArea.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+            
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => uploadArea.classList.add('dragover'), false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => uploadArea.classList.remove('dragover'), false);
+            });
+
+            uploadArea.addEventListener('drop', (e) => handleFile(e.dataTransfer.files[0]), false);
+        }
+
+        function handleFile(file) {
+            if (!file) return;
+
+            const fileStatus = document.getElementById('fileStatus');
+            const extension = file.name.split('.').pop().toLowerCase();
+
+            if (!['xlsx', 'xls', 'md'].includes(extension)) {
+                fileStatus.innerHTML = `<div class="file-status file-error">❌ Formato no soportado. Usa Excel (.xlsx, .xls) o Markdown (.md).</div>`;
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = e.target.result;
+                    let rawData;
+
+                    if (extension === 'md') {
+                        rawData = parseMarkdownTable(data);
+                    } else { // Excel
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const sheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[sheetName];
+                        rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    }
+                    
+                    const rubricData = transformRawDataToRubric(rawData, file.name);
+                    
+                    currentRubric = rubricData;
+                    localStorage.setItem('currentRubric', JSON.stringify(rubricData));
+
+                    displayRubric(rubricData);
+                    updateClassEvaluationTable(rubricData);
+
+                    fileStatus.innerHTML = `<div class="file-status file-success">✅ Archivo "${file.name}" procesado. Se han cargado ${rubricData.criteria.length} atributos.</div>`;
+
+                } catch (error) {
+                    fileStatus.innerHTML = `<div class="file-status file-error">❌ Error al procesar el archivo: ${error.message}</div>`;
+                    console.error(error);
+                }
+            };
+            reader.onerror = () => {
+                 fileStatus.innerHTML = `<div class="file-status file-error">❌ Error al leer el archivo.</div>`;
+            };
+
+            if (extension === 'md') {
+                reader.readAsText(file);
+            } else {
+                reader.readAsArrayBuffer(file);
+            }
+        }
+        
+        // PARSEO Y TRANSFORMACIÓN DE DATOS
+        function parseMarkdownTable(text) {
+            return text.split('\n')
+                .map(row => row.trim())
+                .filter(row => row.startsWith('|') && !row.includes('---'))
+                .map(row => 
+                    row.split('|')
+                       .slice(1, -1) // Quitar los extremos vacíos
+                       .map(cell => cell.trim())
+                );
+        }
+
+        function transformRawDataToRubric(rawData, fileName) {
+            if (!rawData || rawData.length < 2) {
+                throw new Error("El archivo no contiene suficientes datos (mínimo una cabecera y una fila de atributos).");
+            }
+            // Omitir cabecera
+            const body = rawData.slice(1);
+
+            const criteria = body.map((row, index) => {
+                if (!row || row.length === 0 || !row[0] || String(row[0]).trim() === '') {
+                    return null;
+                }
+                if (row.length < 6) {
+                    throw new Error(`La fila de datos número ${index + 1} (fila ${index + 2} en el archivo) tiene menos de 6 columnas. El formato debe ser: Atributo, Sobresaliente, Notable, Bien, Suficiente, Insuficiente.`);
+                }
+                return {
+                    name: row[0],
+                    sobresaliente: row[1] || '',
+                    notable: row[2] || '',
+                    bien: row[3] || '',
+                    suficiente: row[4] || '',
+                    insuficiente: row[5] || ''
+                };
+            }).filter(Boolean); 
+
+            if (criteria.length === 0) {
+                throw new Error("No se encontraron filas con atributos válidos en el archivo.");
+            }
+
+            return {
+                title: `Rúbrica de "${fileName}"`,
+                criteria: criteria
+            };
+        }
+
+        // MOSTRAR RÚBRICA Y ACTUALIZAR VISTAS
+        function displayRubric(rubricData) {
+            const rubricDisplay = document.getElementById('rubricDisplay');
+            let html = `
+                <div class="alert alert-success">
+                    <strong>📋 ${rubricData.title}</strong>
+                </div>
+                <table class="rubric-table">
+                    <thead>
+                        <tr>
+                            <th>Atributos</th>
+                            <th>Sobresaliente</th>
+                            <th>Notable</th>
+                            <th>Bien</th>
+                            <th>Suficiente</th>
+                            <th>Insuficiente</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+            
+            rubricData.criteria.forEach(criterion => {
+                html += `
+                    <tr>
+                        <td>${criterion.name}</td>
+                        <td>${criterion.sobresaliente}</td>
+                        <td>${criterion.notable}</td>
+                        <td>${criterion.bien}</td>
+                        <td>${criterion.suficiente}</td>
+                        <td>${criterion.insuficiente}</td>
+                    </tr>`;
+            });
+
+            html += '</tbody></table>';
+            rubricDisplay.innerHTML = html;
+        }
+
+        function updateClassEvaluationTable(rubricData) {
+            const tableBody = document.getElementById('evaluationTableBody');
+            if (!rubricData || !rubricData.criteria) {
+                tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: #666;"><strong>Error:</strong> No hay datos de rúbrica válidos.</td></tr>`;
+                return;
+            }
+
+            let html = '';
+            rubricData.criteria.forEach((criterion, index) => {
+                html += `
+                    <tr>
+                        <td><strong>${criterion.name}</strong></td>
+                        <td><button class="level-btn" onclick="selectLevel(${index}, 10, this)" title="${criterion.sobresaliente}">${criterion.sobresaliente}</button></td>
+                        <td><button class="level-btn" onclick="selectLevel(${index}, 8, this)" title="${criterion.notable}">${criterion.notable}</button></td>
+                        <td><button class="level-btn" onclick="selectLevel(${index}, 6, this)" title="${criterion.bien}">${criterion.bien}</button></td>
+                        <td><button class="level-btn" onclick="selectLevel(${index}, 5, this)" title="${criterion.suficiente}">${criterion.suficiente}</button></td>
+                        <td><button class="level-btn" onclick="selectLevel(${index}, 1, this)" title="${criterion.insuficiente}">${criterion.insuficiente}</button></td>
+                    </tr>`;
+            });
+            tableBody.innerHTML = html;
+            currentScores = new Array(rubricData.criteria.length).fill(0);
+            updateFinalScore();
+        }
+        
+        // EVALUACIÓN EN CLASE
+        function selectLevel(criterionIndex, score, element) {
+            currentScores[criterionIndex] = score;
+            const row = element.closest('tr');
+            row.querySelectorAll('.level-btn').forEach(btn => btn.classList.remove('selected'));
+            element.classList.add('selected');
+            updateFinalScore();
+        }
+
+        function updateFinalScore() {
+            if (currentScores.length === 0) {
+                document.getElementById('finalScore').textContent = '0.0';
+                return;
+            }
+            const totalScore = currentScores.reduce((sum, score) => sum + score, 0);
+            const averageScore = totalScore / currentScores.length;
+            document.getElementById('finalScore').textContent = averageScore.toFixed(1);
+        }
+
+        // GUARDAR Y CARGAR CONFIGURACIÓN Y DATOS
+        function saveConfig() {
+            const criterio = document.getElementById('criterio').value;
+            localStorage.setItem('criterio', criterio);
+            document.getElementById('criterioText').textContent = criterio || 'No configurado';
+            
+            document.getElementById('configAlert').innerHTML = `<div class="alert alert-success" style="margin-top: 15px;">✅ Configuración guardada.</div>`;
+            setTimeout(() => document.getElementById('configAlert').innerHTML = '', 3000);
+        }
+
+        function loadConfig() {
+            const criterio = localStorage.getItem('criterio');
+            if (criterio) {
+                document.getElementById('criterio').value = criterio;
+                document.getElementById('criterioText').textContent = criterio;
+            }
+        }
+
+        function saveStudentData() {
+            const studentName = document.getElementById('studentName').value.trim();
+            if (!studentName) {
+                alert('Por favor, ingrese el nombre del estudiante.');
+                return;
+            }
+            if (!currentRubric || currentScores.some(s => s === 0)) {
+                alert('Por favor, evalúe todos los atributos de la rúbrica.');
+                return;
+            }
+
+            const studentData = {
+                name: studentName,
+                scores: [...currentScores],
+                finalScore: parseFloat(document.getElementById('finalScore').textContent),
+                criteriaNames: currentRubric.criteria.map(c => c.name),
+                timestamp: new Date().toISOString()
+            };
+            studentsData.push(studentData);
+            localStorage.setItem('studentsData', JSON.stringify(studentsData));
+
+            document.getElementById('saveAlert').innerHTML = `<div class="alert alert-success" style="margin-top: 15px;">✅ Datos de ${studentName} guardados.</div>`;
+            setTimeout(() => document.getElementById('saveAlert').innerHTML = '', 3000);
+
+            document.getElementById('studentName').value = '';
+            updateClassEvaluationTable(currentRubric);
+        }
+        
+        // ANÁLISIS
+        function updateAnalysis() {
+            const container = document.getElementById('analysisContent');
+            if (studentsData.length === 0 || !currentRubric) {
+                container.innerHTML = `<div class="alert alert-info"><strong>📊 Sin datos</strong><br>Carga una rúbrica y evalúa al menos a un estudiante para ver el análisis.</div>`;
+                return;
+            }
+            
+            const sortedData = [...studentsData].sort((a, b) => b.finalScore - a.finalScore);
+            const criteriaNames = currentRubric.criteria.map(c => c.name);
+            
+            let tableHtml = '<h3>Análisis de Notas</h3><table class="analysis-table"><thead><tr><th>Alumna/o</th>';
+            criteriaNames.forEach(name => tableHtml += `<th>${name}</th>`);
+            tableHtml += '<th>Nota Final</th></tr></thead><tbody>';
+            
+            sortedData.forEach(student => {
+                let gradeClass = (student.finalScore >= 9) ? 'grade-excellent' : (student.finalScore >= 5) ? 'grade-good' : 'grade-poor';
+                tableHtml += `<tr class="${gradeClass}"><td>${student.name}</td>`;
+                student.scores.forEach(score => tableHtml += `<td>${score}</td>`);
+                tableHtml += `<td><strong>${student.finalScore.toFixed(1)}</strong></td></tr>`;
+            });
+            tableHtml += '</tbody></table>';
+
+            container.innerHTML = tableHtml;
+            renderBarChart(criteriaNames, studentsData, container);
+            renderLineChart(criteriaNames, sortedData, container);
+            generateQualitativeAnalysis(criteriaNames, studentsData, container);
+        }
+
+        function renderBarChart(criteriaNames, studentsData, container) {
+            const averages = criteriaNames.map((_, index) => {
+                const total = studentsData.reduce((sum, student) => sum + (student.scores[index] || 0), 0);
+                return total / studentsData.length;
+            });
+
+            let chartHtml = `
+                <div class="chart-container">
+                    <h3>Nota Media por Indicador de Logro</h3>
+                    <div class="bar-chart">
+            `;
+
+            criteriaNames.forEach((name, index) => {
+                const avg = averages[index];
+                const percentage = (avg / 10) * 100;
+                chartHtml += `
+                    <div class="bar-row">
+                        <div class="bar-label" title="${name}">${name}</div>
+                        <div class="bar-wrapper">
+                            <div class="bar-fill" style="width: ${percentage}%; background-color: hsl(${percentage * 1.2}, 70%, 50%);">${avg.toFixed(1)}</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            chartHtml += '</div></div>';
+            container.innerHTML += chartHtml;
+        }
+
+        function renderLineChart(criteriaNames, studentsData, container) {
+            const colors = ['#3498db', '#e74c3c', '#2ecc71', '#9b59b6', '#f1c40f', '#1abc9c', '#d35400'];
+            
+            let chartHtml = `
+                <div class="chart-container">
+                    <h3>Análisis Comparativo del Desempeño Individual</h3>
+                    <h4>Rendimiento por indicador de logro</h4>
+                    <div class="line-chart-container" id="line-chart"></div>
+                    <div class="line-legend" id="line-legend"></div>
+                </div>
+            `;
+            container.innerHTML += chartHtml;
+
+            const chart = document.getElementById('line-chart');
+            const legend = document.getElementById('line-legend');
+            
+            if (!chart.clientWidth || !chart.clientHeight) {
+                chart.innerHTML = "Error al renderizar: el contenedor no tiene dimensiones.";
+                return;
+            }
+
+            const width = chart.clientWidth;
+            const height = chart.clientHeight;
+            const padding = 40;
+
+            let svg = `<svg width="${width}" height="${height}" style="overflow: visible;">`;
+            
+            // Ejes
+            svg += `<line x1="${padding}" y1="${padding}" x2="${padding}" y2="${height - padding}" stroke="#333" />`;
+            svg += `<line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#333" />`;
+
+            // Etiquetas eje Y
+            for (let i = 0; i <= 10; i += 2) {
+                const y = height - padding - (i / 10) * (height - 2 * padding);
+                svg += `<text x="${padding - 15}" y="${y + 5}" fill="#333" font-size="12">${i}</text>`;
+                svg += `<line x1="${padding - 5}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="#e0e0e0" stroke-dasharray="2" />`;
+            }
+            
+            // Etiquetas eje X
+            const xStep = criteriaNames.length > 1 ? (width - 2 * padding) / (criteriaNames.length - 1) : (width - 2 * padding) / 2;
+            criteriaNames.forEach((name, i) => {
+                 const x = padding + i * xStep;
+                 svg += `<text x="${x}" y="${height - padding + 25}" fill="#333" font-size="10" text-anchor="middle" title="${name}">${name.substring(0,12)}${name.length > 12 ? '...' : ''}</text>`;
+            });
+
+            // Líneas de estudiantes
+            studentsData.forEach((student, studentIndex) => {
+                const color = colors[studentIndex % colors.length];
+                let points = "";
+                student.scores.forEach((score, i) => {
+                    const x = padding + i * xStep;
+                    const y = height - padding - (score / 10) * (height - 2 * padding);
+                    points += `${x},${y} `;
+                });
+                
+                svg += `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" />`;
+                legend.innerHTML += `
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: ${color};"></div>
+                        <span>${student.name}</span>
+                    </div>
+                `;
+            });
+
+            // Línea de media de la clase
+            const averages = criteriaNames.map((_, index) => {
+                const total = studentsData.reduce((sum, student) => sum + (student.scores[index] || 0), 0);
+                return total / studentsData.length;
+            });
+            let averagePoints = "";
+            averages.forEach((avg, i) => {
+                const x = padding + i * xStep;
+                const y = height - padding - (avg / 10) * (height - 2 * padding);
+                averagePoints += `${x},${y} `;
+            });
+            svg += `<polyline points="${averagePoints}" fill="none" stroke="black" stroke-width="3" stroke-dasharray="4,4" />`;
+            
+            legend.innerHTML += `
+                <div class="legend-item">
+                    <svg width="20" height="10"><line x1="0" y1="5" x2="20" y2="5" stroke="black" stroke-width="3" stroke-dasharray="4,4"></line></svg>
+                    <span><strong>Media de la Clase</strong></span>
+                </div>
+            `;
+
+            svg += `</svg>`;
+            chart.innerHTML = svg;
+        }
+
+        function generateQualitativeAnalysis(criteriaNames, studentsData, container) {
+            const averages = criteriaNames.map((name, index) => {
+                const total = studentsData.reduce((sum, student) => sum + (student.scores[index] || 0), 0);
+                return { name: name, avg: total / studentsData.length };
+            });
+
+            const strengths = averages.filter(item => item.avg >= 8).sort((a,b) => b.avg - a.avg);
+            const opportunities = averages.filter(item => item.avg < 6).sort((a,b) => a.avg - b.avg);
+
+            let strengthsHtml = '<ul>';
+            if (strengths.length > 0) {
+                strengths.forEach(s => strengthsHtml += `<li><strong>${s.name}:</strong> El grupo demuestra un dominio notable con una media de ${s.avg.toFixed(1)}.</li>`);
+            } else {
+                strengthsHtml += '<li>No se han detectado puntos fuertes destacados (media >= 8) de forma consistente en el grupo.</li>';
+            }
+            strengthsHtml += '</ul>';
+
+            let opportunitiesHtml = '<ul>';
+            if (opportunities.length > 0) {
+                opportunities.forEach(o => opportunitiesHtml += `<li><strong>${o.name}:</strong> Es el área con mayor margen de mejora, con una media de ${o.avg.toFixed(1)}.</li>`);
+            } else {
+                opportunitiesHtml += '<li>El rendimiento general del grupo es consistente y no se han detectado áreas de mejora críticas (media < 6).</li>';
+            }
+            opportunitiesHtml += '</ul>';
+            
+            let recommendationsHtml = '<ul>';
+            if (opportunities.length > 0) {
+                opportunities.forEach(o => {
+                    recommendationsHtml += `<li>Para mejorar en "<strong>${o.name}</strong>", se sugiere implementar actividades prácticas, repasos focalizados o proyectos específicos sobre este indicador.</li>`;
+                });
+                recommendationsHtml += '<li>Fomentar el trabajo colaborativo y la tutoría entre pares puede ayudar a nivelar el conocimiento en las áreas más débiles.</li>';
+            } else {
+                recommendationsHtml += '<li>Continuar con las estrategias actuales y proponer retos de profundización para mantener la motivación y el nivel de exigencia.</li>';
+            }
+            recommendationsHtml += '</ul>';
+
+            const analysisHtml = `
+                <div class="chart-container">
+                    <h3>Análisis Cualitativo y Recomendaciones</h3>
+                    <div class="qualitative-analysis">
+                        <div class="analysis-box strengths">
+                            <h4>✅ Puntos Fuertes</h4>
+                            ${strengthsHtml}
+                        </div>
+                        <div class="analysis-box opportunities">
+                            <h4>🎯 Oportunidades de Mejora</h4>
+                            ${opportunitiesHtml}
+                        </div>
+                        <div class="analysis-box recommendations">
+                            <h4>💡 Recomendaciones Pedagógicas</h4>
+                            ${recommendationsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML += analysisHtml;
+        }
+
+
+        // EXPORTACIÓN Y LIMPIEZA
+        function exportToCSV() {
+            if (studentsData.length === 0 || !currentRubric) {
+                alert('No hay datos para exportar.');
+                return;
+            }
+            const headers = ['Nombre', ...currentRubric.criteria.map(c => c.name), 'NotaFinal', 'Fecha'];
+            let csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + '\n';
+
+            studentsData.forEach(student => {
+                const row = [student.name, ...student.scores, student.finalScore.toFixed(1), new Date(student.timestamp).toLocaleString()];
+                csvContent += row.join(',') + '\n';
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "evaluacion_rubrica.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        function exportToJSON() {
+            if (studentsData.length === 0) {
+                alert('No hay datos para exportar.');
+                return;
+            }
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({rubric: currentRubric, evaluations: studentsData}, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "evaluacion_rubrica.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+        
+        function exportToPDF() {
+            if (studentsData.length === 0 || !currentRubric) {
+                alert("No hay datos para generar el PDF.");
+                return;
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+
+            // --- PORTADA ---
+            doc.setFillColor(76, 76, 175); // Un tono morado/azul
+            doc.rect(0, 0, 210, 297, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(26);
+            doc.setFont('helvetica', 'bold');
+            doc.text("Informe de Rendimiento Académico", doc.internal.pageSize.getWidth() / 2, 120, { align: 'center' });
+            
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Basado en la Rúbrica: ${currentRubric.title}`, doc.internal.pageSize.getWidth() / 2, 140, { align: 'center' });
+            
+            doc.setFontSize(12);
+            doc.text(`Fecha de Emisión: ${new Date().toLocaleDateString()}`, doc.internal.pageSize.getWidth() / 2, 160, { align: 'center' });
+
+
+            doc.addPage();
+            
+            // --- CONTENIDO ---
+            let finalY = 20;
+
+            const criterio = localStorage.getItem('criterio');
+            if(criterio) {
+                doc.setFontSize(16);
+                doc.setTextColor(40);
+                doc.text("Criterio General de Evaluación", 14, finalY);
+                finalY += 8;
+                doc.setFontSize(11);
+                doc.setTextColor(100);
+                const textLines = doc.splitTextToSize(criterio, 180);
+                doc.text(textLines, 14, finalY);
+                finalY += textLines.length * 5 + 10;
+            }
+
+            doc.setFontSize(16);
+            doc.setTextColor(40);
+            doc.text("Definición de la Rúbrica", 14, finalY);
+            finalY += 5;
+            const rubricHeaders = [['Atributo', 'Sobresaliente', 'Notable', 'Bien', 'Suficiente', 'Insuficiente']];
+            const rubricBody = currentRubric.criteria.map(c => [c.name, c.sobresaliente, c.notable, c.bien, c.suficiente, c.insuficiente]);
+            doc.autoTable({
+                startY: finalY, head: rubricHeaders, body: rubricBody,
+                theme: 'striped', headStyles: { fillColor: [0, 123, 255] }
+            });
+            finalY = doc.lastAutoTable.finalY + 15;
+
+            // Tabla de Medias
+            const averages = currentRubric.criteria.map((criterion, index) => {
+                const total = studentsData.reduce((sum, student) => sum + (student.scores[index] || 0), 0);
+                return { name: criterion.name, avg: (total / studentsData.length).toFixed(1) };
+            });
+            doc.setFontSize(16);
+            doc.setTextColor(40);
+            doc.text("Rendimiento Medio por Indicador", 14, finalY);
+            finalY += 5;
+            doc.autoTable({
+                startY: finalY, head: [['Indicador de Logro', 'Nota Media']],
+                body: averages.map(item => [item.name, item.avg]),
+                theme: 'grid', headStyles: { fillColor: [23, 162, 184] },
+                columnStyles: { 1: { halign: 'center' } }
+            });
+            finalY = doc.lastAutoTable.finalY + 15;
+
+            // Tabla de Notas de Estudiantes
+            doc.setFontSize(16);
+            doc.setTextColor(40);
+            doc.text("Análisis de Notas de Estudiantes", 14, finalY);
+            finalY += 5;
+            const analysisHeaders = [['Alumna/o', ...currentRubric.criteria.map(c => c.name.substring(0,15)), 'Nota Final']];
+            const analysisBody = studentsData.map(s => [s.name, ...s.scores, s.finalScore.toFixed(1)]);
+             doc.autoTable({
+                startY: finalY, head: analysisHeaders, body: analysisBody,
+                theme: 'grid', headStyles: { fillColor: [40, 167, 69] }
+            });
+
+            doc.save('informe_evaluacion.pdf');
+        }
+
+        function clearAllData() {
+            if (confirm('¿Estás seguro de que quieres borrar TODOS los datos de la aplicación? Esto incluye la rúbrica cargada y todas las evaluaciones de estudiantes.')) {
+                localStorage.clear();
+                studentsData = [];
+                currentRubric = null;
+                currentScores = [];
+                location.reload();
+            }
+        }
+
+    </script>
+
+
+
+
+</body></html>
